@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pulse - YouTube Music Player</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style type="text/tailwindcss">
+        @theme {
+            --color-bg-primary: #0a0a0f;
+            --color-bg-secondary: #12121a;
+            --color-bg-card: rgba(30, 30, 45, 0.6);
+            --color-accent-primary: #00d4ff;
+            --color-accent-secondary: #a855f7;
+            --color-text-primary: #ffffff;
+            --color-text-secondary: #a0a0b0;
+            --color-text-muted: #606070;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--color-bg-primary);
+            color: var(--color-text-primary);
+            overflow-x: hidden;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--color-bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+
+        /* Glassmorphism Utilities */
+        .glass {
+            background: var(--color-bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-strong {
+            background: rgba(20, 20, 30, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Gradient Text */
+        .gradient-text {
+            background: linear-gradient(135deg, var(--color-accent-primary), var(--color-accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Animations */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(0, 212, 255, 0.6); }
+        }
+
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes equalizer {
+            0%, 100% { height: 20%; }
+            50% { height: 100%; }
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .animate-pulse-glow {
+            animation: pulse-glow 3s ease-in-out infinite;
+        }
+
+        .animate-spin-slow {
+            animation: spin-slow 20s linear infinite;
+        }
+
+        .animate-slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        /* Range Input Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--color-accent-primary);
+            margin-top: -4px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 10px var(--color-accent-primary);
+        }
+
+        input[type="range"]::-moz-range-track {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--color-accent-primary);
+            border: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        /* Equalizer Bars */
+        .equalizer-bar {
+            width: 4px;
+            background: linear-gradient(to top, var(--color-accent-primary), var(--color-accent-secondary));
+            border-radius: 2px;
+            animation: equalizer 0.8s ease-in-out infinite;
+        }
+
+        .equalizer-bar:nth-child(2) { animation-delay: 0.1s; }
+        .equalizer-bar:nth-child(3) { animation-delay: 0.2s; }
+        .equalizer-bar:nth-child(4) { animation-delay: 0.3s; }
+        .equalizer-bar:nth-child(5) { animation-delay: 0.4s; }
+
+        /* Video Player Container */
+        #youtube-player {
+            position: absolute;
+            top: -9999px;
+            left: -9999px;
+            width: 1px;
+            height: 1px;
+        }
+
+        /* Thumbnail Styles */
+        .thumbnail-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px;
+        }
+
+        .thumbnail-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .thumbnail-container:hover img {
+            transform: scale(1.05);
+        }
+
+        .thumbnail-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .thumbnail-container:hover .thumbnail-overlay {
+            opacity: 1;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: var(--color-accent-primary);
+            border-radius: 50%;
+            animation: spin-slow 1s linear infinite;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            padding: 12px 24px;
+            background: var(--color-bg-card);
+            backdrop-filter: blur(10px);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 14px;
+            z-index: 1000;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* Mobile Navigation */
+        @media (max-width: 768px) {
+            .mobile-hidden {
+                display: none;
+            }
+            
+            .mobile-full {
+                width: 100% !important;
+            }
+        }
+
+        /* Visualizer Canvas */
+        #visualizer-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+        }
+
+        /* Queue Item */
+        .queue-item {
+            transition: all 0.2s ease;
+        }
+
+        .queue-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .queue-item.active {
+            background: rgba(0, 212, 255, 0.1);
+            border-left: 3px solid var(--color-accent-primary);
+        }
+
+        /* Search Result Card */
+        .search-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .search-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 40px rgba(0, 212, 255, 0.2);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--color-bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 500px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-[#0a0a0f] min-h-screen">
+    <!-- API Key Modal -->
+    <div id="api-key-modal" class="modal active">
+        <div class="modal-content">
+            <h2 class="text-2xl font-bold mb-4 gradient-text">Welcome to Pulse</h2>
+            <p class="text-[#a0a0b0] mb-4">To use the search functionality, you need a YouTube Data API v3 key.</p>
+            <div class="bg-[#1a1a25] p-4 rounded-lg mb-4">
+                <h3 class="font-semibold mb-2 text-[#00d4ff]">How to get your API key:</h3>
+                <ol class="text-sm text-[#a0a0b0] space-y-1 list-decimal list-inside">
+                    <li>Go to <a href="https://console.cloud.google.com" target="_blank" class="text-[#00d4ff] hover:underline">Google Cloud Console</a></li>
+                    <li>Create a new project or select existing</li>
+                    <li>Enable YouTube Data API v3</li>
+                    <li>Create credentials (API Key)</li>
+                    <li>Copy and paste the key below</li>
+                </ol>
+            </div>
+            <input type="text" id="api-key-input" placeholder="Enter your YouTube API Key" 
+                class="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-4 py-3 text-white placeholder-[#606070] focus:outline-none focus:border-[#00d4ff] transition-colors mb-4">
+            <div class="flex gap-3">
+                <button onclick="saveApiKey()" class="flex-1 bg-gradient-to-r from-[#00d4ff] to-[#a855f7] text-white font-semibold py-3 rounded-lg hover:opacity-90 transition-opacity">
+                    Save API Key
+                </button>
+                <button onclick="skipApiKey()" class="px-6 py-3 border border-[#2a2a3a] rounded-lg hover:bg-[#1a1a25] transition-colors">
+                    Skip
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <!-- Main Layout -->
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="w-64 bg-[#12121a] border-r border-[#2a2a3a] flex flex-col transition-transform duration-300 -translate-x-full md:translate-x-0 fixed md:relative z-40 h-full">
+            <!-- Logo -->
+            <div class="p-6 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00d4ff] to-[#a855f7] flex items-center justify-center">
+                    <i class="fas fa-music text-white text-lg"></i>
+                </div>
+                <span class="text-xl font-bold gradient-text">Pulse</span>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="flex-1 px-4 space-y-2">
+                <button onclick="showSection('home')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-[#1a1a25] transition-colors text-left group">
+                    <i class="fas fa-home text-[#a0a0b0] group-hover:text-[#00d4ff] transition-colors"></i>
+                    <span class="text-[#a0a0b0] group-hover:text-white transition-colors">Home</span>
+                </button>
+                <button onclick="showSection('search')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-[#1a1a25] transition-colors text-left group">
+                    <i class="fas fa-search text-[#a0a0b0] group-hover:text-[#00d4ff] transition-colors"></i>
+                    <span class="text-[#a0a0b0] group-hover:text-white transition-colors">Search</span>
+                </button>
+                <button onclick="showSection('library')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-[#1a1a25] transition-colors text-left group">
+                    <i class="fas fa-book text-[#a0a0b0] group-hover:text-[#00d4ff] transition-colors"></i>
+                    <span class="text-[#a0a0b0] group-hover:text-white transition-colors">Library</span>
+                </button>
+            </nav>
+
+            <!-- Queue Section -->
+            <div class="p-4 border-t border-[#2a2a3a]">
+                <h3 class="text-xs font-semibold text-[#606070] uppercase tracking-wider mb-3 px-4">Queue</h3>
+                <div id="queue-list" class="space-y-1 max-h-48 overflow-y-auto">
+                    <!-- Queue items will be inserted here -->
+                </div>
+            </div>
+
+            <!-- Mobile Close Button -->
+            <button onclick="toggleSidebar()" class="md:hidden absolute top-4 right-4 p-2 hover:bg-[#1a1a25] rounded-lg">
+                <i class="fas fa-times text-[#a0a0b0]"></i>
+            </button>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col min-w-0">
+            <!-- Header -->
+            <header class="h-16 glass flex items-center justify-between px-4 md:px-6 sticky top-0 z-30">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="md:hidden p-2 hover:bg-[#1a1a25] rounded-lg">
+                        <i class="fas fa-bars text-[#a0a0b0]"></i>
+                    </button>
+                    <div class="relative hidden md:block">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-[#606070]"></i>
+                        <input type="text" id="search-input" placeholder="Search songs, artists..." 
+                            class="bg-[#12121a] border border-[#2a2a3a] rounded-full pl-10 pr-4 py-2 w-64 lg:w-80 text-sm focus:outline-none focus:border-[#00d4ff] transition-colors"
+                            onkeyup="handleSearch(event)">
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleVideoMode()" id="video-mode-btn" class="p-2 rounded-lg hover:bg-[#1a1a25] transition-colors hidden" title="Toggle Video/Audio Mode">
+                        <i class="fas fa-video text-[#a0a0b0]"></i>
+                    </button>
+                    <button onclick="togglePictureInPicture()" class="p-2 rounded-lg hover:bg-[#1a1a25] transition-colors" title="Picture-in-Picture">
+                        <i class="fas fa-images text-[#a0a0b0]"></i>
+                    </button>
+                    <button onclick="showApiKeyModal()" class="p-2 rounded-lg hover:bg-[#1a1a25] transition-colors" title="API Settings">
+                        <i class="fas fa-cog text-[#a0a0b0]"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <div id="content-area" class="flex-1 overflow-y-auto p-4 md:p-6">
+                <!-- Home Section -->
+                <section id="home-section" class="animate-fade-in">
+                    <!-- Featured Player -->
+                    <div class="glass rounded-2xl p-6 mb-8">
+                        <div class="flex flex-col lg:flex-row gap-6">
+                            <!-- Visualizer/Thumbnail -->
+                            <div class="w-full lg:w-1/3 aspect-square max-w-md mx-auto lg:mx-0">
+                                <div id="player-visual" class="w-full h-full rounded-2xl bg-gradient-to-br from-[#1a1a25] to-[#12121a] flex items-center justify-center relative overflow-hidden">
+                                    <div id="visualizer-container" class="w-full h-full flex items-end justify-center gap-1 p-8 hidden">
+                                        <div class="equalizer-bar h-12"></div>
+                                        <div class="equalizer-bar h-20"></div>
+                                        <div class="equalizer-bar h-16"></div>
+                                        <div class="equalizer-bar h-24"></div>
+                                        <div class="equalizer-bar h-14"></div>
+                                        <div class="equalizer-bar h-20"></div>
+                                        <div class="equalizer-bar h-16"></div>
+                                        <div class="equalizer-bar h-12"></div>
+                                    </div>
+                                    <div id="thumbnail-container" class="w-full h-full flex items-center justify-center">
+                                        <div class="text-center">
+                                            <i class="fas fa-music text-6xl text-[#2a2a3a] mb-4"></i>
+                                            <p class="text-[#606070]">Select a song to play</p>
+                                        </div>
+                                    </div>
+                                    <img id="current-thumbnail" class="w-full h-full object-cover hidden" alt="Current Song">
+                                </div>
+                            </div>
+
+                            <!-- Song Info -->
+                            <div class="flex-1 flex flex-col justify-center">
+                                <h1 id="current-title" class="text-2xl md:text-3xl font-bold mb-2">No song playing</h1>
+                                <p id="current-artist" class="text-[#a0a0b0] text-lg mb-6">-</p>
+                                
+                                <!-- Progress -->
+                                <div class="mb-6">
+                                    <input type="range" id="progress-bar" min="0" max="100" value="0" 
+                                        class="w-full mb-2" oninput="seekVideo(this.value)">
+                                    <div class="flex justify-between text-xs text-[#606070]">
+                                        <span id="current-time">0:00</span>
+                                        <span id="duration">0:00</span>
+                                    </div>
+                                </div>
+
+                                <!-- Controls -->
+                                <div class="flex items-center justify-center gap-6">
+                                    <button onclick="toggleShuffle()" id="shuffle-btn" class="p-3 rounded-full hover:bg-[#1a1a25] transition-colors text-[#606070]">
+                                        <i class="fas fa-random"></i>
+                                    </button>
+                                    <button onclick="playPrevious()" class="p-3 rounded-full hover:bg-[#1a1a25] transition-colors">
+                                        <i class="fas fa-step-backward text-xl"></i>
+                                    </button>
+                                    <button onclick="togglePlay()" id="play-btn" class="w-16 h-16 rounded-full bg-gradient-to-r from-[#00d4ff] to-[#a855f7] flex items-center justify-center hover:scale-105 transition-transform animate-pulse-glow">
+                                        <i class="fas fa-play text-2xl text-white ml-1"></i>
+                                    </button>
+                                    <button onclick="playNext()" class="p-3 rounded-full hover:bg-[#1a1a25] transition-colors">
+                                        <i class="fas fa-step-forward text-xl"></i>
+                                    </button>
+                                    <button onclick="toggleRepeat()" id="repeat-btn" class="p-3 rounded-full hover:bg-[#1a1a25] transition-colors text-[#606070]">
+                                        <i class="fas fa-redo"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Picks -->
+                    <div class="mb-8">
+                        <h2 class="text-xl font-bold mb-4">Quick Picks</h2>
+                        <div id="quick-picks" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                            <!-- Quick picks will be inserted here -->
+                        </div>
+                    </div>
+
+                    <!-- Recently Played -->
+                    <div>
+                        <h2 class="text-xl font-bold mb-4">Recently Played</h2>
+                        <div id="recently-played" class="space-y-2">
+                            <p class="text-[#606070] text-center py-8">No songs played yet</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Search Section -->
+                <section id="search-section" class="hidden animate-fade-in">
+                    <!-- Mobile Search -->
+                    <div class="md:hidden mb-6">
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-[#606070]"></i>
+                            <input type="text" id="mobile-search-input" placeholder="Search songs, artists..." 
+                                class="w-full bg-[#12121a] border border-[#2a2a3a] rounded-full pl-12 pr-4 py-3 focus:outline-none focus:border-[#00d4ff] transition-colors"
+                                onkeyup="handleSearch(event)">
+                        </div>
+                    </div>
+
+                    <!-- Search Results -->
+                    <div id="search-results" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        <!-- Search results will be inserted here -->
+                    </div>
+                </section>
+
+                <!-- Library Section -->
+                <section id="library-section" class="hidden animate-fade-in">
+                    <h2 class="text-2xl font-bold mb-6">Your Library</h2>
+                    <div class="glass rounded-2xl p-6">
+                        <div id="library-list" class="space-y-2">
+                            <p class="text-[#606070] text-center py-8">Your library is empty</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Player Bar (Mobile) -->
+    <div id="mobile-player" class="md:hidden fixed bottom-0 left-0 right-0 glass-strong p-4 z-50">
+        <div class="flex items-center gap-4">
+            <div id="mobile-thumbnail" class="w-12 h-12 rounded-lg bg-[#1a1a25] flex items-center justify-center overflow-hidden">
+                <i class="fas fa-music text-[#606070]"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p id="mobile-title" class="font-medium truncate">No song</p>
+                <p id="mobile-artist" class="text-xs text-[#a0a0b0] truncate">-</p>
+            </div>
+            <button onclick="togglePlay()" id="mobile-play-btn" class="w-10 h-10 rounded-full bg-gradient-to-r from-[#00d4ff] to-[#a855f7] flex items-center justify-center">
+                <i class="fas fa-play text-sm text-white ml-0.5"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Volume Control (Desktop) -->
+    <div class="hidden md:flex fixed bottom-4 right-4 items-center gap-3 glass px-4 py-2 rounded-full z-40">
+        <button onclick="toggleMute()" id="mute-btn" class="text-[#a0a0b0] hover:text-white transition-colors">
+            <i class="fas fa-volume-up"></i>
+        </button>
+        <input type="range" id="volume-slider" min="0" max="100" value="70" 
+            class="w-24" oninput="setVolume(this.value)">
+    </div>
+
+    <!-- YouTube Player Container -->
+    <div id="youtube-player"></div>
+
+    <script>
+        // ============================================
+        // PULSE - YouTube Music Player
+        // ============================================
+
+        // Global Variables
+        let player = null;
+        let apiKey = localStorage.getItem('youtube_api_key') || '';
+        let currentVideo = null;
+        let isPlaying = false;
+        let queue = [];
+        let currentQueueIndex = -1;
+        let recentlyPlayed = JSON.parse(localStorage.getItem('recently_played') || '[]');
+        let library = JSON.parse(localStorage.getItem('library') || '[]');
+        let shuffle = false;
+        let repeat = false;
+        let progressInterval = null;
+        let isVideoMode = false;
+
+        // YouTube IFrame API
+        const tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('youtube-player', {
+                height: '1',
+                width: '1',
+                playerVars: {
+                    autoplay: 0,
+                    controls: 0,
+                    disablekb: 1,
+                    fs: 0,
+                    modestbranding: 1,
+                    rel: 0,
+                    playsinline: 1
+                },
+                events: {
+                    onReady: onPlayerReady,
+                    onStateChange: onPlayerStateChange
+                }
+            });
+        }
+
+        function onPlayerReady(event) {
+            console.log('YouTube Player Ready');
+            loadQuickPicks();
+            updateRecentlyPlayed();
+            updateLibrary();
+            
+            // Check if API key exists
+            if (!apiKey) {
+                document.getElementById('api-key-modal').classList.add('active');
+            }
+        }
+
+        function onPlayerStateChange(event) {
+            if (event.data === YT.PlayerState.PLAYING) {
+                isPlaying = true;
+                updatePlayButton();
+                startProgressUpdate();
+                showVisualizer(true);
+            } else if (event.data === YT.PlayerState.PAUSED) {
+                isPlaying = false;
+                updatePlayButton();
+                stopProgressUpdate();
+                showVisualizer(false);
+            } else if (event.data === YT.PlayerState.ENDED) {
+                if (repeat) {
+                    player.playVideo();
+                } else {
+                    playNext();
+                }
+            }
+        }
+
+        // ============================================
+        // API Key Management
+        // ============================================
+
+        function saveApiKey() {
+            const key = document.getElementById('api-key-input').value.trim();
+            if (key) {
+                apiKey = key;
+                localStorage.setItem('youtube_api_key', apiKey);
+                document.getElementById('api-key-modal').classList.remove('active');
+                showToast('API Key saved successfully');
+            } else {
+                showToast('Please enter a valid API key');
+            }
+        }
+
+        function skipApiKey() {
+            document.getElementById('api-key-modal').classList.remove('active');
+            showToast('Search functionality disabled. Add API key in settings.');
+        }
+
+        function showApiKeyModal() {
+            document.getElementById('api-key-input').value = apiKey;
+            document.getElementById('api-key-modal').classList.add('active');
+        }
+
+        // ============================================
+        // Player Controls
+        // ============================================
+
+        function togglePlay() {
+            if (!player) return;
+            
+            if (isPlaying) {
+                player.pauseVideo();
+            } else {
+                if (currentVideo) {
+                    player.playVideo();
+                } else if (queue.length > 0) {
+                    playFromQueue(0);
+                } else {
+                    showToast('Add songs to queue first');
+                }
+            }
+        }
+
+        function updatePlayButton() {
+            const playBtn = document.getElementById('play-btn');
+            const mobilePlayBtn = document.getElementById('mobile-play-btn');
+            const icon = isPlaying ? 'fa-pause' : 'fa-play';
+            
+            playBtn.innerHTML = `<i class="fas ${icon} text-2xl text-white ${isPlaying ? '' : 'ml-1'}"></i>`;
+            mobilePlayBtn.innerHTML = `<i class="fas ${icon} text-sm text-white ${isPlaying ? '' : 'ml-0.5'}"></i>`;
+        }
+
+        function playVideo(video) {
+            if (!player) return;
+            
+            currentVideo = video;
+            player.loadVideoById(video.id);
+            
+            // Update UI
+            document.getElementById('current-title').textContent = video.title;
+            document.getElementById('current-artist').textContent = video.channel;
+            document.getElementById('mobile-title').textContent = video.title;
+            document.getElementById('mobile-artist').textContent = video.channel;
+            
+            // Update thumbnails
+            updateThumbnails(video.thumbnail);
+            
+            // Add to recently played
+            addToRecentlyPlayed(video);
+            
+            // Show video mode button
+            document.getElementById('video-mode-btn').classList.remove('hidden');
+            
+            isPlaying = true;
+            updatePlayButton();
+        }
+
+        function updateThumbnails(url) {
+            const thumbnail = document.getElementById('current-thumbnail');
+            const thumbnailContainer = document.getElementById('thumbnail-container');
+            const visualizerContainer = document.getElementById('visualizer-container');
+            const mobileThumbnail = document.getElementById('mobile-thumbnail');
+            
+            thumbnail.src = url;
+            thumbnail.classList.remove('hidden');
+            thumbnailContainer.classList.add('hidden');
+            
+            mobileThumbnail.innerHTML = `<img src="${url}" class="w-full h-full object-cover" alt="Thumbnail">`;
+        }
+
+        function showVisualizer(show) {
+            const visualizerContainer = document.getElementById('visualizer-container');
+            const thumbnail = document.getElementById('current-thumbnail');
+            
+            if (show && !isVideoMode) {
+                visualizerContainer.classList.remove('hidden');
+                thumbnail.style.opacity = '0.3';
+            } else {
+                visualizerContainer.classList.add('hidden');
+                thumbnail.style.opacity = '1';
+            }
+        }
+
+        function toggleVideoMode() {
+            isVideoMode = !isVideoMode;
+            const btn = document.getElementById('video-mode-btn');
+            btn.innerHTML = isVideoMode ? '<i class="fas fa-headphones text-[#00d4ff]"></i>' : '<i class="fas fa-video text-[#a0a0b0]"></i>';
+            
+            if (isVideoMode && currentVideo) {
+                // Show video in a modal or overlay
+                window.open(`https://www.youtube.com/watch?v=${currentVideo.id}`, '_blank');
+                isVideoMode = false;
+                btn.innerHTML = '<i class="fas fa-video text-[#a0a0b0]"></i>';
+            }
+        }
+
+        function togglePictureInPicture() {
+            if (document.pictureInPictureElement) {
+                document.exitPictureInPicture();
+            } else if (document.getElementById('youtube-player').requestPictureInPicture) {
+                document.getElementById('youtube-player').requestPictureInPicture();
+            }
+        }
+
+        // ============================================
+        // Progress & Time
+        // ============================================
+
+        function startProgressUpdate() {
+            progressInterval = setInterval(() => {
+                if (player && player.getCurrentTime) {
+                    const current = player.getCurrentTime();
+                    const duration = player.getDuration();
+                    
+                    if (duration > 0) {
+                        const percent = (current / duration) * 100;
+                        document.getElementById('progress-bar').value = percent;
+                        document.getElementById('current-time').textContent = formatTime(current);
+                        document.getElementById('duration').textContent = formatTime(duration);
+                    }
+                }
+            }, 1000);
+        }
+
+        function stopProgressUpdate() {
+            clearInterval(progressInterval);
+        }
+
+        function seekVideo(value) {
+            if (player && player.getDuration) {
+                const duration = player.getDuration();
+                const time = (value / 100) * duration;
+                player.seekTo(time, true);
+            }
+        }
+
+        function formatTime(seconds) {
+            if (!seconds || isNaN(seconds)) return '0:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // ============================================
+        // Volume Control
+        // ============================================
+
+        function setVolume(value) {
+            if (player) {
+                player.setVolume(value);
+            }
+            updateMuteIcon(value);
+        }
+
+        function toggleMute() {
+            if (player) {
+                if (player.isMuted()) {
+                    player.unMute();
+                    document.getElementById('volume-slider').value = player.getVolume();
+                } else {
+                    player.mute();
+                }
+                updateMuteIcon(player.getVolume());
+            }
+        }
+
+        function updateMuteIcon(volume) {
+            const icon = document.querySelector('#mute-btn i');
+            if (player && player.isMuted && player.isMuted()) {
+                icon.className = 'fas fa-volume-mute';
+            } else if (volume === 0) {
+                icon.className = 'fas fa-volume-off';
+            } else if (volume < 50) {
+                icon.className = 'fas fa-volume-down';
+            } else {
+                icon.className = 'fas fa-volume-up';
+            }
+        }
+
+        // ============================================
+        // Queue Management
+        // ============================================
+
+        function addToQueue(video, playNow = false) {
+            queue.push(video);
+            updateQueueUI();
+            
+            if (playNow) {
+                currentQueueIndex = queue.length - 1;
+                playVideo(video);
+            } else {
+                showToast('Added to queue');
+            }
+        }
+
+        function removeFromQueue(index) {
+            queue.splice(index, 1);
+            if (currentQueueIndex >= index) {
+                currentQueueIndex--;
+            }
+            updateQueueUI();
+        }
+
+        function playFromQueue(index) {
+            if (index >= 0 && index < queue.length) {
+                currentQueueIndex = index;
+                playVideo(queue[index]);
+                updateQueueUI();
+            }
+        }
+
+        function playNext() {
+            if (shuffle) {
+                currentQueueIndex = Math.floor(Math.random() * queue.length);
+            } else {
+                currentQueueIndex++;
+            }
+            
+            if (currentQueueIndex < queue.length) {
+                playVideo(queue[currentQueueIndex]);
+                updateQueueUI();
+            } else {
+                currentQueueIndex = queue.length - 1;
+                isPlaying = false;
+                updatePlayButton();
+            }
+        }
+
+        function playPrevious() {
+            if (currentQueueIndex > 0) {
+                currentQueueIndex--;
+                playVideo(queue[currentQueueIndex]);
+                updateQueueUI();
+            }
+        }
+
+        function updateQueueUI() {
+            const container = document.getElementById('queue-list');
+            
+            if (queue.length === 0) {
+                container.innerHTML = '<p class="text-[#606070] text-sm text-center py-4">Queue is empty</p>';
+                return;
+            }
+            
+            container.innerHTML = queue.map((video, index) => `
+                <div class="queue-item flex items-center gap-3 p-2 rounded-lg cursor-pointer ${index === currentQueueIndex ? 'active' : ''}" onclick="playFromQueue(${index})">
+                    <img src="${video.thumbnail}" class="w-10 h-10 rounded object-cover" alt="">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium truncate">${video.title}</p>
+                        <p class="text-xs text-[#606070] truncate">${video.channel}</p>
+                    </div>
+                    <button onclick="event.stopPropagation(); removeFromQueue(${index})" class="p-1 hover:bg-[#2a2a3a] rounded">
+                        <i class="fas fa-times text-xs text-[#606070]"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function toggleShuffle() {
+            shuffle = !shuffle;
+            document.getElementById('shuffle-btn').classList.toggle('text-[#00d4ff]', shuffle);
+            showToast(shuffle ? 'Shuffle enabled' : 'Shuffle disabled');
+        }
+
+        function toggleRepeat() {
+            repeat = !repeat;
+            document.getElementById('repeat-btn').classList.toggle('text-[#00d4ff]', repeat);
+            showToast(repeat ? 'Repeat enabled' : 'Repeat disabled');
+        }
+
+        // ============================================
+        // Search Functionality
+        // ============================================
+
+        let searchTimeout = null;
+
+        function handleSearch(event) {
+            const query = event.target.value.trim();
+            
+            clearTimeout(searchTimeout);
+            
+            if (!query) {
+                document.getElementById('search-results').innerHTML = '';
+                return;
+            }
+            
+            searchTimeout = setTimeout(() => {
+                searchYouTube(query);
+            }, 500);
+        }
+
+        async function searchYouTube(query) {
+            if (!apiKey) {
+                showToast('Please add your YouTube API key in settings');
+                return;
+            }
+            
+            const container = document.getElementById('search-results');
+            container.innerHTML = '<div class="col-span-full flex justify-center py-12"><div class="spinner"></div></div>';
+            
+            try {
+                const response = await fetch(
+                    `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=20&q=${encodeURIComponent(query)}&type=video&key=${apiKey}`
+                );
+                
+                if (!response.ok) throw new Error('Search failed');
+                
+                const data = await response.json();
+                
+                if (data.items && data.items.length > 0) {
+                    displaySearchResults(data.items);
+                } else {
+                    container.innerHTML = '<p class="col-span-full text-center text-[#606070] py-12">No results found</p>';
+                }
+            } catch (error) {
+                console.error('Search error:', error);
+                container.innerHTML = '<p class="col-span-full text-center text-red-400 py-12">Search failed. Check your API key.</p>';
+            }
+        }
+
+        function displaySearchResults(items) {
+            const container = document.getElementById('search-results');
+            
+            container.innerHTML = items.map(item => {
+                const video = {
+                    id: item.id.videoId,
+                    title: item.snippet.title,
+                    channel: item.snippet.channelTitle,
+                    thumbnail: item.snippet.thumbnails.medium.url
+                };
+                
+                return `
+                    <div class="search-card glass rounded-xl overflow-hidden" onclick='playAndQueue(${JSON.stringify(video).replace(/'/g, "&#39;")})'>
+                        <div class="thumbnail-container aspect-video">
+                            <img src="${video.thumbnail}" alt="${video.title}">
+                            <div class="thumbnail-overlay">
+                                <div class="w-12 h-12 rounded-full bg-[#00d4ff] flex items-center justify-center">
+                                    <i class="fas fa-play text-white"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-semibold text-sm mb-1 line-clamp-2">${video.title}</h3>
+                            <p class="text-xs text-[#a0a0b0]">${video.channel}</p>
+                            <div class="flex gap-2 mt-3">
+                                <button onclick='event.stopPropagation(); addToQueue(${JSON.stringify(video).replace(/'/g, "&#39;")})' 
+                                    class="flex-1 bg-[#1a1a25] hover:bg-[#2a2a3a] py-2 rounded-lg text-xs transition-colors">
+                                    Add to Queue
+                                </button>
+                                <button onclick='event.stopPropagation(); addToLibrary(${JSON.stringify(video).replace(/'/g, "&#39;")})' 
+                                    class="px-3 bg-[#1a1a25] hover:bg-[#2a2a3a] py-2 rounded-lg text-xs transition-colors">
+                                    <i class="fas fa-heart"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function playAndQueue(video) {
+            addToQueue(video, true);
+        }
+
+        // ============================================
+        // Library Management
+        // ============================================
+
+        function addToLibrary(video) {
+            if (!library.find(v => v.id === video.id)) {
+                library.push(video);
+                localStorage.setItem('library', JSON.stringify(library));
+                updateLibrary();
+                showToast('Added to library');
+            } else {
+                showToast('Already in library');
+            }
+        }
+
+        function removeFromLibrary(index) {
+            library.splice(index, 1);
+            localStorage.setItem('library', JSON.stringify(library));
+            updateLibrary();
+        }
+
+        function updateLibrary() {
+            const container = document.getElementById('library-list');
+            
+            if (library.length === 0) {
+                container.innerHTML = '<p class="text-[#606070] text-center py-8">Your library is empty</p>';
+                return;
+            }
+            
+            container.innerHTML = library.map((video, index) => `
+                <div class="flex items-center gap-4 p-3 hover:bg-[#1a1a25] rounded-lg transition-colors group">
+                    <img src="${video.thumbnail}" class="w-16 h-12 rounded object-cover" alt="">
+                    <div class="flex-1 min-w-0">
+                        <p class="font-medium truncate">${video.title}</p>
+                        <p class="text-sm text-[#a0a0b0] truncate">${video.channel}</p>
+                    </div>
+                    <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onclick='playVideo(${JSON.stringify(video).replace(/'/g, "&#39;")})' class="p-2 hover:bg-[#2a2a3a] rounded-lg">
+                            <i class="fas fa-play text-[#00d4ff]"></i>
+                        </button>
+                        <button onclick='addToQueue(${JSON.stringify(video).replace(/'/g, "&#39;")})' class="p-2 hover:bg-[#2a2a3a] rounded-lg">
+                            <i class="fas fa-plus text-[#a0a0b0]"></i>
+                        </button>
+                        <button onclick="removeFromLibrary(${index})" class="p-2 hover:bg-[#2a2a3a] rounded-lg">
+                            <i class="fas fa-trash text-red-400"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ============================================
+        // Recently Played
+        // ============================================
+
+        function addToRecentlyPlayed(video) {
+            recentlyPlayed = recentlyPlayed.filter(v => v.id !== video.id);
+            recentlyPlayed.unshift(video);
+            if (recentlyPlayed.length > 10) recentlyPlayed.pop();
+            localStorage.setItem('recently_played', JSON.stringify(recentlyPlayed));
+            updateRecentlyPlayed();
+        }
+
+        function updateRecentlyPlayed() {
+            const container = document.getElementById('recently-played');
+            
+            if (recentlyPlayed.length === 0) {
+                container.innerHTML = '<p class="text-[#606070] text-center py-8">No songs played yet</p>';
+                return;
+            }
+            
+            container.innerHTML = recentlyPlayed.map(video => `
+                <div class="flex items-center gap-4 p-3 hover:bg-[#1a1a25] rounded-lg transition-colors cursor-pointer" onclick='playVideo(${JSON.stringify(video).replace(/'/g, "&#39;")})'>
+                    <img src="${video.thumbnail}" class="w-16 h-12 rounded object-cover" alt="">
+                    <div class="flex-1 min-w-0">
+                        <p class="font-medium truncate">${video.title}</p>
+                        <p class="text-sm text-[#a0a0b0] truncate">${video.channel}</p>
+                    </div>
+                    <button onclick='event.stopPropagation(); addToQueue(${JSON.stringify(video).replace(/'/g, "&#39;")})' class="p-2 hover:bg-[#2a2a3a] rounded-lg">
+                        <i class="fas fa-plus text-[#a0a0b0]"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // ============================================
+        // Quick Picks
+        // ============================================
+
+        const quickPicks = [
+            { id: 'kJQP7kiw5Fk', title: 'Despacito', channel: 'Luis Fonsi', thumbnail: 'https://i.ytimg.com/vi/kJQP7kiw5Fk/mqdefault.jpg' },
+            { id: 'JGwWNGJdvx8', title: 'Shape of You', channel: 'Ed Sheeran', thumbnail: 'https://i.ytimg.com/vi/JGwWNGJdvx8/mqdefault.jpg' },
+            { id: 'RgKAFK5djSk', title: 'See You Again', channel: 'Wiz Khalifa', thumbnail: 'https://i.ytimg.com/vi/RgKAFK5djSk/mqdefault.jpg' },
+            { id: 'OPf0YbXqDm0', title: 'Uptown Funk', channel: 'Mark Ronson', thumbnail: 'https://i.ytimg.com/vi/OPf0YbXqDm0/mqdefault.jpg' },
+            { id: '09R7_2nJtjg', title: 'Sugar', channel: 'Maroon 5', thumbnail: 'https://i.ytimg.com/vi/09R7_2nJtjg/mqdefault.jpg' },
+            { id: 'nfWlot6h_JM', title: 'Shake It Off', channel: 'Taylor Swift', thumbnail: 'https://i.ytimg.com/vi/nfWlot6h_JM/mqdefault.jpg' },
+            { id: 'hT_nvWreIhg', title: 'Counting Stars', channel: 'OneRepublic', thumbnail: 'https://i.ytimg.com/vi/hT_nvWreIhg/mqdefault.jpg' },
+            { id: 'fRh_vgS2dFE', title: 'Sorry', channel: 'Justin Bieber', thumbnail: 'https://i.ytimg.com/vi/fRh_vgS2dFE/mqdefault.jpg' },
+            { id: '2Vv-BfVoq4g', title: 'Perfect', channel: 'Ed Sheeran', thumbnail: 'https://i.ytimg.com/vi/2Vv-BfVoq4g/mqdefault.jpg' },
+            { id: '6Mgqbai3fKo', title: 'Girls Like You', channel: 'Maroon 5', thumbnail: 'https://i.ytimg.com/vi/6Mgqbai3fKo/mqdefault.jpg' }
+        ];
+
+        function loadQuickPicks() {
+            const container = document.getElementById('quick-picks');
+            container.innerHTML = quickPicks.map(video => `
+                <div class="search-card glass rounded-xl overflow-hidden" onclick='playVideo(${JSON.stringify(video).replace(/'/g, "&#39;")})'>
+                    <div class="thumbnail-container aspect-video">
+                        <img src="${video.thumbnail}" alt="${video.title}">
+                        <div class="thumbnail-overlay">
+                            <div class="w-10 h-10 rounded-full bg-[#00d4ff] flex items-center justify-center">
+                                <i class="fas fa-play text-white text-sm"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-3">
+                        <h3 class="font-medium text-sm mb-1 truncate">${video.title}</h3>
+                        <p class="text-xs text-[#a0a0b0] truncate">${video.channel}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ============================================
+        // UI Navigation
+        // ============================================
+
+        function showSection(section) {
+            // Hide all sections
+            document.getElementById('home-section').classList.add('hidden');
+            document.getElementById('search-section').classList.add('hidden');
+            document.getElementById('library-section').classList.add('hidden');
+            
+            // Show selected section
+            document.getElementById(`${section}-section`).classList.remove('hidden');
+            
+            // Close sidebar on mobile
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+            
+            // Focus search input
+            if (section === 'search') {
+                setTimeout(() => {
+                    const input = document.getElementById('mobile-search-input') || document.getElementById('search-input');
+                    if (input) input.focus();
+                }, 100);
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('-translate-x-full');
+        }
+
+        // ============================================
+        // Toast Notifications
+        // ============================================
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // ============================================
+        // Keyboard Shortcuts
+        // ============================================
+
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            
+            switch(e.code) {
+                case 'Space':
+                    e.preventDefault();
+                    togglePlay();
+                    break;
+                case 'ArrowRight':
+                    if (player) player.seekTo(player.getCurrentTime() + 5, true);
+                    break;
+                case 'ArrowLeft':
+                    if (player) player.seekTo(player.getCurrentTime() - 5, true);
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    const volUp = Math.min(100, (player ? player.getVolume() : 70) + 5);
+                    setVolume(volUp);
+                    document.getElementById('volume-slider').value = volUp;
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    const volDown = Math.max(0, (player ? player.getVolume() : 70) - 5);
+                    setVolume(volDown);
+                    document.getElementById('volume-slider').value = volDown;
+                    break;
+            }
+        });
+
+        // ============================================
+        // Background Playback Support
+        // ============================================
+
+        document.addEventListener('visibilitychange', () => {
+            if (player && isPlaying) {
+                // Ensure audio continues playing when tab is hidden
+                if (document.hidden && player.playVideo) {
+                    player.playVideo();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
